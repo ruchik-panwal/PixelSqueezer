@@ -4,47 +4,75 @@ from PIL import Image
 import os
 import numpy as np
 
-def resize_image_manual(imagePath, outputPngPath, config: dict):
 
+# -------------------------------------------------------------------
+def get_new_dimensions(originalMatrix: np.ndarray, scaleFactor: float) -> tuple:
+    origHeight, origWidth = originalMatrix.shape[:2]
+
+    newWidth = int(origWidth * scaleFactor)
+    newHeight = int(origHeight * scaleFactor)
+
+    wRatio = origWidth / newWidth
+    hRatio = origHeight / newHeight
+
+    return origHeight, origWidth, newHeight, newWidth, hRatio, wRatio
+
+
+# -------------------------------------------------------------------
+def manual_resizing_process(
+    originalMatrix: np.ndarray,
+    newHeight: int,
+    newWidth: int,
+    hRatio: float,
+    wRatio: float,
+) -> np.ndarray:
+
+    origHeight, origWidth, channels = originalMatrix.shape
+
+    # Initialize 3D output matrix (Height x Width x Channels)
+    newMatrix = np.zeros((newHeight, newWidth, channels), dtype=np.uint8)
+
+    for r in range(newHeight):
+        for c in range(newWidth):
+            # Nearest Neighbor Interpolation Logic
+            origR = min(int(round(r * hRatio)), origHeight - 1)
+            origC = min(int(round(c * wRatio)), origWidth - 1)
+
+            # Copy the entire RGB slice from the original 3D Array
+            newMatrix[r, c] = originalMatrix[origR, origC]
+
+    return newMatrix
+
+
+# -------------------------------------------------------------------
+def resize_image_manual(imagePath: str, outputPngPath: str, config: dict) -> dict:
     try:
-        # Configuration retrieved from the Dictionary
+        # 1. Configuration (Dictionary)
         scaleFactor = config.get("scaleFactor", 0.5)
 
-        # Step 1: Load and Prepare Data
-        img = Image.open(imagePath).convert("L")
+        # 2. Load and Prepare Data to RGB (3 Channels)
+        img = Image.open(imagePath).convert("RGB")
         originalMatrix = np.array(img, dtype=np.uint8)
 
-        origHeight, origWidth = originalMatrix.shape
-        newWidth = int(origWidth * scaleFactor)
-        newHeight = int(origHeight * scaleFactor)
+        # 3. Calculate Dimensions
+        origHeight, origWidth, newHeight, newWidth, hRatio, wRatio = get_new_dimensions(
+            originalMatrix, scaleFactor
+        )
 
-        # Calculate the step sizes for sampling
-        wRatio = origWidth / newWidth
-        hRatio = origHeight / newHeight
+        # 4. Perform Resizing Algorithm
+        newMatrix = manual_resizing_process(
+            originalMatrix, newHeight, newWidth, hRatio, wRatio
+        )
 
-        # Step 2: Create New 2D Array and Manually Resize
-        newMatrix = np.zeros((newHeight, newWidth), dtype=np.uint8)
-
-        for r in range(newHeight):
-            for c in range(newWidth):
-
-                # Nearest Neighbor Interpolation Logic
-                origR = min(int(round(r * hRatio)), origHeight - 1)
-                origC = min(int(round(c * wRatio)), origWidth - 1)
-
-                newMatrix[r, c] = originalMatrix[origR, origC]
-
-        # Step 3: Convert New Matrix back to PIL Image and Save
-        resizedImg = Image.fromarray(newMatrix, mode="L")
+        # 5. Convert New Matrix back to PIL Image and Save in RGB mode
+        resizedImg = Image.fromarray(newMatrix, mode="RGB")
         resizedImg.save(outputPngPath, "PNG")
 
-        # Step 4: Calculate Ratio and Return a Structured Dictionary
+        # 6. Calculate Ratio and Return Results (Dictionary)
         originalSizeBytes = os.path.getsize(imagePath)
         newSizeBytes = os.path.getsize(outputPngPath)
-
         ratio = originalSizeBytes / newSizeBytes
 
-        # Dictionary for Results
         resultData = {
             "success": True,
             "originalSizeBytes": originalSizeBytes,
