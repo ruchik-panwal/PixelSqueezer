@@ -1,0 +1,7 @@
+# Bytecode files
+__pycache__/
+*.pyc
+
+# Virtual environment folders (Java equivalent: a local build folder)
+venv/
+.venv/
